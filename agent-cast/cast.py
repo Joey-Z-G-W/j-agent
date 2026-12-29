@@ -3,14 +3,15 @@
 
   cast.py setup                               扫描这台电脑上装了哪些 AI 助手
   cast.py test [成员...] [--me <成员>]         试跑：检查能不能回答、能不能改文件，并给出引导
-  cast.py show [--me <成员>]                   查看可用助手、默认场景安排和引导要点
+  cast.py show [场景] [--me <成员>]             查看总览或单个场景的要求和默认安排
+  cast.py task <ID> [--allow a,b|default]      查看任务有效轮次，查询、设置或清空成员白名单
   cast.py reset                               清空配置和运行记录，重新开始
   cast.py set <场景> [--first <成员>] [--order a,b,c] [--for <成员> [--model M] [--effort E]]
   cast.py models <成员>                        查看这个成员可选的模型和思考深度
   cast.py member <名字> <接入方式> <启动命令...>  手动添加一个成员（接入方式：codex | claude | agy | zcode | openclaw | acp）
           [--model M] [--effort E] [--env-file F]（启动命令自带同名参数时，前面加 -- 隔开）
   cast.py run <场景> <目录> <任务，或写着任务的文件> [--to <成员>] [--me <成员>] [--resume <会话 ID>]
-          [--diff <基线|HEAD>] [--model M] [--effort E] [--allow-dirty] [--force]
+          [--task <ID>] [--diff <基线|HEAD>] [--model M] [--effort E] [--allow-dirty] [--force]
 
 run 先打印对方的最终回答，再打印后续处理提示，最后一行是会话 ID；进度写进日志文件，路径输出到标准错误。
 退出码：0 完成；1 调用参数有误，或被护栏拦下（目录不干净、轮数用完）；2 没拿到回答，或该成员刚失败过、未通过测试；
@@ -26,6 +27,7 @@ import contextlib
 import datetime
 import errno
 import glob
+import hashlib
 import json
 import math
 import os
@@ -98,9 +100,15 @@ class Config(TypedDict):
     scenes: dict[str, SceneOverride]
 
 
+class TaskState(TypedDict):
+    allow: list[str]
+    rounds: dict[str, int]
+
+
 class RuntimeState(TypedDict):
     rounds: dict[str, int]
     failed: dict[str, dict[str, Any]]
+    tasks: dict[str, TaskState]
 
 
 class SceneSpec(TypedDict):
@@ -117,6 +125,7 @@ class SceneSpec(TypedDict):
     effort: str
     prefer: list[str]
     task: list[str]
+    include: list[str]
     after: str
     first: str
     again: str
@@ -154,7 +163,7 @@ VALID_KINDS: tuple[str, ...] = ("codex", "claude", "agy", "zcode", "openclaw", "
 VALID_ACCESS: tuple[str, ...] = ("read", "write")
 VALID_EFFORTS: tuple[str, ...] = ("", "none", "low", "medium", "high", "xhigh", "max")
 SCENE_META_KEYS: frozenset[str] = frozenset(
-    {"no", "name", "say", "gist", "when", "access", "effort", "prefer", "max_rounds", "exec", "diff", "task", "after"}
+    {"no", "name", "say", "gist", "when", "access", "effort", "prefer", "max_rounds", "exec", "diff", "task", "include", "after"}
 )
 AGENT_REQUIRED_KEYS: frozenset[str] = frozenset({"id", "short", "name", "kind", "find"})
 AGENT_ALLOWED_KEYS: frozenset[str] = AGENT_REQUIRED_KEYS | frozenset({"paths", "args", "login", "tested"})
@@ -261,10 +270,11 @@ def load_state() -> RuntimeState:
                 return {
                     "rounds": dict(raw.get("rounds") or {}),
                     "failed": dict(raw.get("failed") or {}),
+                    "tasks": dict(raw.get("tasks") or {}),
                 }
         except (OSError, ValueError):
             pass
-    return {"rounds": {}, "failed": {}}
+    return {"rounds": {}, "failed": {}, "tasks": {}}
 
 
 def save_state(state: RuntimeState) -> None:
@@ -280,13 +290,24 @@ def note_failure(name: str, why: str) -> None:
         save_state(state)
 
 
-def note_success(name: str, session_key: str = "", round_no: int = 0) -> None:
+def note_success(
+    name: str, session_key: str = "", round_no: int = 0, *,
+    task_id: str = "", scene_id: str = "", reservation: Optional[contextlib.ExitStack] = None,
+) -> int:
+    used = 0
     with state_lock():
         state = load_state()
         state["failed"].pop(name, None)
         if session_key:
             state["rounds"][session_key] = round_no
+        if task_id:
+            # 以落盘时的最新轮次累加，保留并行成员的结果和途中调整的白名单。
+            rounds = state["tasks"].setdefault(task_id, {"allow": [], "rounds": {}})["rounds"]
+            used = rounds[scene_id] = rounds.get(scene_id, 0) + 1
         save_state(state)
+        if reservation is not None:
+            reservation.close()  # 在解锁前把临时占位转成有效轮次，避免并发读取时重复计数。
+    return used
 
 
 def retry_cooldown_seconds() -> float:
@@ -422,7 +443,12 @@ def detect_me(config: Config, explicit: Optional[str] = None) -> Optional[str]:
 
 def scene_folders() -> list[str]:
     """The user's own scenes sit beside the settings, so replacing the skill folder with a new version keeps them."""
-    return [os.path.join(os.path.dirname(config_path()), "scenes"), os.path.join(HERE, "scenes")]
+    extra = os.environ.get("AGENT_CAST_SCENES", "").split(os.pathsep)
+    return [
+        os.path.join(os.path.dirname(config_path()), "scenes"),
+        *(os.path.expanduser(folder) for folder in extra if folder),
+        os.path.join(HERE, "scenes"),
+    ]
 
 
 def parse_scene_text(name: str, text: str) -> SceneSpec:
@@ -490,6 +516,7 @@ def parse_scene_text(name: str, text: str) -> SceneSpec:
         "effort": effort,
         "prefer": meta.get("prefer", "").split(),
         "task": meta.get("task", "").split(),
+        "include": meta.get("include", "").split(),
         "after": meta.get("after", ""),
         "first": first.strip(),
         "again": again.strip(),
@@ -510,7 +537,11 @@ def scene_of(name: str) -> SceneSpec:
     if not path:
         raise Fail(f"没有 {name} 这个场景。跑 show 看现有的场景。", 1)
     with open(path, encoding="utf-8") as f:
-        return parse_scene_text(name, f.read())
+        scene = parse_scene_text(name, f.read())
+    scene["include"] = [
+        os.path.abspath(os.path.join(os.path.dirname(path), os.path.expanduser(ref))) for ref in scene["include"]
+    ]
+    return scene
 
 
 def access_policy(scene: SceneSpec) -> str:
@@ -613,6 +644,14 @@ def compose_prompt(
     if head:
         parts.append(head)
     if not resume:
+        for path in scene["include"]:
+            try:
+                with open(path, encoding="utf-8") as f:
+                    content = f.read()
+            except (OSError, ValueError) as err:
+                raise Fail(f"场景 {scene['id']} 无法按 UTF-8 读取 include 文件 {path}：{err}", 1)
+            content = re.sub(r"\A---\n.*?^---\n", "", content, count=1, flags=re.M | re.S)
+            parts.append(f"[参考规范：{os.path.basename(path)}]\n{content.rstrip()}")
         parts.append(f"项目目录：{folder}")
     parts.append(f"任务：\n{task}")
     if diff_block:
@@ -1542,12 +1581,25 @@ def _summarize_members(names: list[str], short: dict[str, str]) -> str:
 
 def show(args: list[str]) -> None:
     explicit_me = options(args, "--me").get("me")
-    if args:
-        raise Fail("用法：show [--me <你自己的成员名>]", 1)
+    if len(args) > 1:
+        raise Fail("用法：show [场景] [--me <你自己的成员名>]", 1)
     config = load()
     me = detect_me(config, explicit_me)
     if me and me not in config["members"]:
         raise Fail(f"没有 {me} 这个成员，现有：{'、'.join(config['members'])}", 1)
+    if args:
+        scene = scene_of(args[0])
+        print(f"场景 {scene['id']}「{scene['name']}」：{scene['when']}")
+        access = "仅可修改项目目录内的文件，不提交" if scene["write"] else "只看不改"
+        print(f"边界：{access}，{'可运行项目代码和测试' if scene['exec'] else '不运行项目代码和测试'}。")
+        print(f"任务要素：{'、'.join(scene['task']) or '未指定'}")
+        if scene["include"]:
+            print("引用文件（include）：\n  " + "\n  ".join(scene["include"]))
+        print(f"接下来：{scene['after'] or AFTER}")
+        print(scene_line(config, scene, me))
+        if me is None:
+            print("还没自动认出你是哪个成员，调用 show/run 时请加上 --me <你自己的成员名>，免得调到自己。")
+        return
     short = {name: m.get("short") or name for name, m in config["members"].items()}
     scenes = [scene_of(name) for name in scene_names()]
     orders = {scene["id"]: [n for n in order_of(config, scene) if n != me] or order_of(config, scene) for scene in scenes}
@@ -1838,13 +1890,68 @@ def test(args: list[str]) -> None:
     show(["--me", me] if me else [])
 
 
+def validate_task_id(task_id: str) -> None:
+    if not task_id or re.search(r"\s", task_id):
+        raise Fail("任务 ID 不能为空或含有空白字符", 1)
+
+
+def task(args: list[str]) -> None:
+    raw = options(args, "--allow").get("allow")
+    if len(args) != 1:
+        raise Fail("用法：task <ID> [--allow 成员1,成员2|default]", 1)
+    task_id = args[0]
+    validate_task_id(task_id)
+    with state_lock():
+        state = load_state()
+        entry = state["tasks"].setdefault(task_id, {"allow": [], "rounds": {}})
+        if raw is not None:
+            members = load()["members"]
+            allow = [] if raw == "default" else [name.strip() for name in raw.split(",")]
+            for name in allow:
+                if name not in members:
+                    raise Fail(f"没有 {name!r} 这个成员，现有：{'、'.join(members)}", 1)
+            entry["allow"] = allow
+            save_state(state)
+    print(f"任务 {task_id} 白名单：{'、'.join(entry['allow']) or '不限'}")
+    print("已用有效轮次：" + ("，".join(f"{k}：{v}" for k, v in sorted(entry["rounds"].items())) or "暂无"))
+
+
+def reserve_task_round(task_id: str, scene_id: str, remaining: int, reservation: contextlib.ExitStack) -> None:
+    """在 state_lock 内为本次调用临时占一轮，失败时随调用退出自动释放。"""
+    folder = os.path.dirname(config_path()) or "."
+    key = hashlib.sha256(f"{task_id}\0{scene_id}".encode()).hexdigest()
+    prefix = f".cast-round-{key}-"
+    for path in glob.glob(os.path.join(glob.escape(folder), prefix + "*.tmp")):
+        # Windows 关闭句柄时自动删除临时文件。POSIX 进程被强杀后可能留下文件，但锁已释放。
+        if fcntl is not None:
+            try:
+                with open(path, "rb") as f:
+                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                continue
+            except FileNotFoundError:
+                continue
+            except BlockingIOError:
+                pass
+        remaining -= 1
+        if remaining <= 0:
+            raise Fail(f"任务 {task_id} 的场景 {scene_id} 剩余轮次正在执行，请等回答后再试。", 1)
+    slot = reservation.enter_context(tempfile.NamedTemporaryFile(dir=folder, prefix=prefix, suffix=".tmp"))
+    if fcntl is not None:
+        fcntl.flock(slot, fcntl.LOCK_EX)
+
+
 def run(args: list[str]) -> None:
+    with contextlib.ExitStack() as reservation:
+        _run(args, reservation)
+
+
+def _run(args: list[str], reservation: contextlib.ExitStack) -> None:
     switched = flags(args, "--allow-dirty", "--force")
-    extra = options(args, "--resume", "--to", "--me", "--diff", "--model", "--effort")
+    extra = options(args, "--resume", "--to", "--me", "--diff", "--model", "--effort", "--task")
     if len(args) != 3 or not os.path.isdir(args[1]) or not args[2].strip():
         raise Fail(
             "用法：run <场景> <目录> <任务，或写着任务的文件> [--to <成员>] [--me <你自己的成员名>] "
-            "[--resume <会话 ID>] [--diff <基线|HEAD>] [--model M] [--effort E] [--allow-dirty] [--force]",
+            "[--resume <会话 ID>] [--task <ID>] [--diff <基线|HEAD>] [--model M] [--effort E] [--allow-dirty] [--force]",
             1,
         )
     once = {key: extra[key] for key in ("model", "effort") if key in extra}
@@ -1868,6 +1975,26 @@ def run(args: list[str]) -> None:
             resume = raw_resume
     if told and extra.get("to") and told != extra["to"]:
         raise Fail(f"--to {extra['to']} 与 --resume 里的成员 {told} 不一致，请只保留正确的那个。", 1)
+    task_id = extra.get("task", os.environ.get("AGENT_CAST_TASK", ""))
+    order = order_of(config, scene)
+    target = extra.get("to") or told
+    limit = scene["max_rounds"]
+    if task_id or "task" in extra:
+        validate_task_id(task_id)
+    with state_lock() if task_id else contextlib.nullcontext():
+        st = load_state()
+        entry = st["tasks"].get(task_id) if task_id else None
+        if entry and entry["allow"]:
+            if target and target not in entry["allow"]:
+                raise Fail(f"成员 {target} 不在任务 {task_id} 的白名单内。", 1)
+            order = [n for n in order if n in entry["allow"]]
+            if not target and not order:
+                raise Fail(f"任务 {task_id} 的白名单与场景 {scene['id']} 的可用成员没有交集。", 1)
+        if task_id and limit is not None and "force" not in switched:
+            used = entry["rounds"].get(scene["id"], 0) if entry else 0
+            if used >= limit:
+                raise Fail(f"任务 {task_id} 的场景 {scene['id']} 已达轮次上限（最多 {limit} 轮，已用 {used} 轮）。", 1)
+            reserve_task_round(task_id, scene["id"], limit - used, reservation)
     task_path = os.path.expanduser(args[2])
     if os.path.isfile(task_path):
         try:
@@ -1879,9 +2006,8 @@ def run(args: list[str]) -> None:
         task = args[2]
     if not task.strip():
         raise Fail("任务内容为空，请写清要让对方做什么", 1)
-    order = order_of(config, scene)
     explicit_to = bool(extra.get("to"))
-    name = extra.get("to") or told or next((n for n in order if n != me), None) or next(iter(order), None)
+    name = target or next((n for n in order if n != me), None) or next(iter(order), None)
     if not name:
         raise Fail(f"场景 {scene['id']} 现在没有能用的成员：先跑 setup 和 test。", 4)
     if name not in config["members"]:
@@ -1902,7 +2028,6 @@ def run(args: list[str]) -> None:
             )
         say(f"{name} 上次实测没过这个场景需要的那一项（已 --force 强行继续），这一轮完了仔细看它动了什么")
 
-    st = load_state()
     cooldown = retry_cooldown_seconds()
     recent_fail = st["failed"].get(name)
     if recent_fail and cooldown > 0 and "force" not in switched:
@@ -1973,7 +2098,10 @@ def run(args: list[str]) -> None:
             say(f"不要对 {name} 连着重试；未点名可改用下一顺位：--to {fallbacks[0]}")
         raise Fail("没拿到回答，原因看进度日志")
 
-    note_success(name, f"{name}:{got['session']}" if got["session"] else "", next_round)
+    task_round = note_success(
+        name, f"{name}:{got['session']}" if got["session"] else "", next_round,
+        task_id=task_id, scene_id=scene["id"], reservation=reservation,
+    )
     if name not in config["tested"] or not config["tested"][name].get("answers"):
         with state_lock():
             latest_cfg = load()
@@ -1990,11 +2118,14 @@ def run(args: list[str]) -> None:
     print(got["answer"].rstrip())
     who = config["members"][name].get("short") or name
     print(f"\n[接下来] {(scene['after'] or AFTER).rstrip('。')}。向用户汇报时，说清哪些出自 {who}、哪些你核实过。")
+    task_full = limit is not None and task_round >= limit
+    if task_full:
+        say(f"任务 {task_id} 的场景 {scene['id']} 已达轮次上限（共 {limit} 轮）")
     if got["session"]:
         print(f"[会话 ID：{name}:{got['session']}]")
-        if scene["max_rounds"] is not None and next_round >= scene["max_rounds"]:
-            say(f"已到这个场景的轮数上限（共 {scene['max_rounds']} 轮），不再继续复核")
-        else:
+        if limit is not None and next_round >= limit:
+            say(f"已到这个场景的轮数上限（共 {limit} 轮），不再继续复核")
+        elif not task_full:
             say(f"追问或复核请用 --resume {name}:{got['session']}（无需再加 --to）")
     else:
         print("[该工具没返回会话 ID，追问需要重新发起]")
@@ -2019,6 +2150,7 @@ COMMANDS: dict[str, Callable[[list[str]], None]] = {
     "reset": reset,
     "models": models,
     "member": member,
+    "task": task,
     "run": run,
 }
 
