@@ -840,6 +840,53 @@ class CliIntegrationTests(unittest.TestCase):
         with_detail = {"code": -32603, "message": "Internal error", "data": {"details": "admitted_turn_failed"}}
         self.assertEqual(cast._format_acp_error(with_detail), "Internal error；admitted_turn_failed")
 
+    def test_run_codex_sandbox_args_and_header(self) -> None:
+        fake = write_exec(
+            self.root / "fake_codex.py",
+            "import os, sys\n"
+            "print('sandbox:', os.environ.get('MOCK_SANDBOX', 'danger-full-access'), file=sys.stderr)\n"
+            "print(' '.join(sys.argv[1:]))\n",
+        )
+        self.write_config({
+            "members": {"c": {"kind": "codex", "cmd": [sys.executable, fake]}},
+            "tested": {}, "scenes": {},
+        })
+        args = ("run", "ask", str(self.repo), "hi", "--to", "c")
+        bypass = "--dangerously-bypass-approvals-and-sandbox"
+        for resume in ((), ("--resume", "c:session")):
+            with self.subTest(resume=resume):
+                default = self.run_cast(*args, *resume)
+                self.assertEqual(default.returncode, 0, default.stderr)
+                self.assertIn(bypass, default.stdout)
+                self.assertNotIn("sandbox_mode=", default.stdout)
+
+                isolated = self.run_cast(*args, *resume, "--sandbox", extra_env={"MOCK_SANDBOX": "workspace-write"})
+                self.assertEqual(isolated.returncode, 0, isolated.stderr)
+                self.assertIn('-c sandbox_mode="workspace-write"', isolated.stdout)
+                self.assertNotIn(bypass, isolated.stdout)
+
+        mismatch = self.run_cast(*args, "--sandbox")
+        self.assertEqual(mismatch.returncode, 3, mismatch.stderr)
+        self.assertIn("要 workspace-write，实际 danger-full-access", mismatch.stderr)
+
+    def test_run_claude_sandbox_permissions(self) -> None:
+        self.configure_pair()
+        args = ("run", "ask", str(self.repo), "hi", "--to", "a")
+        for flags in ((), ("--sandbox",)):
+            with self.subTest(flags=flags):
+                result = self.run_cast(*args, *flags, extra_env={"MOCK_MODE": "echo_args"})
+                self.assertEqual(result.returncode, 0, result.stderr)
+                command = result.stdout.splitlines()[0]
+                if flags and os.name != "nt":
+                    self.assertIn("--permission-mode acceptEdits", command)
+                    self.assertNotIn("bypassPermissions", command)
+                    self.assertEqual(json.loads(command.split("--settings ")[1]), {
+                        "sandbox": {"enabled": True, "autoAllowBashIfSandboxed": True},
+                    })
+                else:
+                    self.assertIn("--permission-mode bypassPermissions", command)
+                    self.assertNotIn("--settings", command)
+
     def test_codex_failure_reports_real_error_instead_of_sandbox_mismatch(self) -> None:
         fake_codex = write_exec(
             self.root / "fake_codex.py",

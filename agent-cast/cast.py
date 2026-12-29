@@ -11,8 +11,9 @@
   cast.py member <名字> <接入方式> <启动命令...>  手动添加一个成员（接入方式：codex | claude | agy | zcode | openclaw | acp）
           [--model M] [--effort E] [--env-file F]（启动命令自带同名参数时，前面加 -- 隔开）
   cast.py run <场景> <目录> <任务，或写着任务的文件> [--to <成员>] [--me <成员>] [--resume <会话 ID>]
-          [--task <ID>] [--diff <基线|HEAD>] [--model M] [--effort E] [--allow-dirty] [--force]
+          [--task <ID>] [--diff <基线|HEAD>] [--model M] [--effort E] [--allow-dirty] [--force] [--sandbox]
 
+默认跳过 Codex 和 Claude 的权限审批。需要沙箱隔离时（如 swarm），每轮加 --sandbox，仅适用于 Codex 和非 Windows 的 Claude。
 run 先打印对方的最终回答，再打印后续处理提示，最后一行是会话 ID；进度写进日志文件，路径输出到标准错误。
 退出码：0 完成；1 调用参数有误，或被护栏拦下（目录不干净、轮数用完）；2 没拿到回答，或该成员刚失败过、未通过测试；
 3 执行完发现护栏被触发（先看它改了什么，再决定结果能不能用）；4 还没初始化；5 在被派出的子助手里调用。
@@ -978,8 +979,9 @@ def call_codex(
     resume: Optional[str],
     log: TextIO,
     deadline: float,
+    sandbox: bool = False,
 ) -> CallResult:
-    sandbox = "workspace-write"  # the same in every scene: what it may do is said in the prompt
+    sandbox_mode = "workspace-write" if sandbox else ""
     fd, out = tempfile.mkstemp(prefix="cast-answer.")
     os.close(fd)
     try:
@@ -987,8 +989,12 @@ def call_codex(
             member["cmd"]
             + ["exec"]
             + (["resume"] if resume else [])
-            + ["--skip-git-repo-check", "-c", f"sandbox_mode={json.dumps(sandbox)}"]
+            + ["--skip-git-repo-check"]
         )
+        if sandbox:
+            args += ["-c", f"sandbox_mode={json.dumps(sandbox_mode)}"]
+        else:
+            args += ["--dangerously-bypass-approvals-and-sandbox"]
         if model:
             args += ["-c", f"model={json.dumps(model)}"]
         if effort:
@@ -1019,7 +1025,7 @@ def call_codex(
         raise Fail(prefix + (tail or "看进度日志"))
     found = re.search(r"^session id: (\S+)", header, re.M)
     problems: list[str] = []
-    for label, want in (("sandbox", sandbox), ("model", model), ("reasoning effort", effort)):
+    for label, want in (("sandbox", sandbox_mode), ("model", model), ("reasoning effort", effort)):
         got = re.search(rf"^{label}: (\S+)", header, re.M)
         if want and (not got or got.group(1) != want):
             problems.append(f"没跑在预期的 {label} 上：要 {want}，实际 {got.group(1) if got else '读不到'}")
@@ -1036,6 +1042,7 @@ def call_claude(
     resume: Optional[str],
     log: TextIO,
     deadline: float,
+    sandbox: bool = False,
 ) -> CallResult:
     args = member["cmd"] + ["-p", "--output-format", "json"]
     if model:
@@ -1044,9 +1051,8 @@ def call_claude(
         args += ["--effort", effort]
     if resume:
         args += ["--resume", resume]
-    # The same in every scene: what it may do is said in the prompt.
-    # macOS/Linux use Claude Code's built-in sandbox; Windows lacks native Seatbelt/Bubblewrap sandboxing.
-    if os.name == "nt":
+    # Windows 没有 Claude 原生沙箱，显式指定时也沿用默认权限模式。
+    if not sandbox or os.name == "nt":
         args += ["--permission-mode", "bypassPermissions"]
     else:
         box = {"sandbox": {"enabled": True, "autoAllowBashIfSandboxed": True}}
@@ -1081,6 +1087,7 @@ def call_agy(
     resume: Optional[str],
     log: TextIO,
     deadline: float,
+    sandbox: bool = False,
 ) -> CallResult:
     cli_prompt, temp_prompt = _prepare_cli_prompt(prompt or "", member["cmd"])
     try:
@@ -1130,6 +1137,7 @@ def call_zcode(
     resume: Optional[str],
     log: TextIO,
     deadline: float,
+    sandbox: bool = False,
 ) -> CallResult:
     """ZCode (智谱) has no ACP; its CLI answers one prompt headless and prints JSON."""
     if model:
@@ -1175,6 +1183,7 @@ def call_openclaw(
     resume: Optional[str],
     log: TextIO,
     deadline: float,
+    sandbox: bool = False,
 ) -> CallResult:
     """OpenClaw's ACP needs its Gateway running in the background; `agent exec` runs one turn on its own."""
     if resume:
@@ -1216,6 +1225,7 @@ def call_acp(
     resume: Optional[str],
     log: TextIO,
     deadline: float,
+    sandbox: bool = False,
 ) -> CallResult:
     """A minimal Agent Client Protocol client: one session, one prompt, then the agent is shut down."""
     start = log.tell()
@@ -1406,7 +1416,7 @@ def call_acp(
         _terminate_process(proc)
 
 
-Caller = Callable[[MemberConfig, str, str, str, Optional[str], bool, Optional[str], TextIO, float], CallResult]
+Caller = Callable[[MemberConfig, str, str, str, Optional[str], bool, Optional[str], TextIO, float, bool], CallResult]
 CALL: dict[str, Caller] = {"codex": call_codex, "claude": call_claude, "agy": call_agy, "zcode": call_zcode, "openclaw": call_openclaw, "acp": call_acp}
 
 
@@ -1438,6 +1448,7 @@ def call(
     log: TextIO,
     once: Optional[dict[str, str]] = None,
     limit_override: Optional[float] = None,
+    sandbox: bool = False,
 ) -> CallResult:
     member = config["members"][name]
     model, effort, firm = how(config, scene, name, once) if scene else (member.get("model") or "", member.get("effort") or "", True)
@@ -1457,7 +1468,7 @@ def call(
     log_start = log.tell()
     try:
         return CALL[resolved_member["kind"]](
-            resolved_member, model, effort, folder, prompt, write, resume, log, time.time() + limit_min * 60.0
+            resolved_member, model, effort, folder, prompt, write, resume, log, time.time() + limit_min * 60.0, sandbox
         )
     except subprocess.TimeoutExpired:
         tail = " ".join(_log_tail(log, log_start, 240).split())
@@ -1946,12 +1957,14 @@ def run(args: list[str]) -> None:
 
 
 def _run(args: list[str], reservation: contextlib.ExitStack) -> None:
-    switched = flags(args, "--allow-dirty", "--force")
+    switched = flags(args, "--allow-dirty", "--force", "--sandbox")
+    sandbox = "sandbox" in switched
     extra = options(args, "--resume", "--to", "--me", "--diff", "--model", "--effort", "--task")
     if len(args) != 3 or not os.path.isdir(args[1]) or not args[2].strip():
         raise Fail(
             "用法：run <场景> <目录> <任务，或写着任务的文件> [--to <成员>] [--me <你自己的成员名>] "
-            "[--resume <会话 ID>] [--task <ID>] [--diff <基线|HEAD>] [--model M] [--effort E] [--allow-dirty] [--force]",
+            "[--resume <会话 ID>] [--task <ID>] [--diff <基线|HEAD>] [--model M] [--effort E] [--allow-dirty] [--force] [--sandbox]\n"
+            "需要沙箱隔离时（如 swarm），每轮加 --sandbox，仅适用于 Codex 和非 Windows 的 Claude。",
             1,
         )
     once = {key: extra[key] for key in ("model", "effort") if key in extra}
@@ -2073,7 +2086,7 @@ def _run(args: list[str], reservation: contextlib.ExitStack) -> None:
             say(f"已交给 {name}（{scene['name']}，{'能改这个目录' if scene['write'] else '只看不改'}，模型 {model or '它的默认'}，深度 {effort or '默认'}），进度日志：{log.name}")
             started = time.time()
             try:
-                got = call(config, name, scene, folder, prompt, scene["write"], resume or None, log, once)
+                got = call(config, name, scene, folder, prompt, scene["write"], resume or None, log, once, sandbox=sandbox)
             except Fail as err:
                 if err.code == 2:
                     note_failure(name, str(err))
