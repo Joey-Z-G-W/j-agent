@@ -1,6 +1,6 @@
 # How I maintain legacy code with Opus, Codex, and Neon
 
-[中文版](README.md)
+[All articles](../README.md) · [中文版](../zh/README.md)
 
 I gave Grok 4.7 and Codex six anonymous architecture proposals to rank independently.
 
@@ -113,6 +113,8 @@ I stopped expecting a few more lines in a user prompt to give the GPT model I wa
 
 > **For the verifier** Trace a reachable path through the code. Show the trigger and what a user would observe. Compare it with the original behavior. Estimate the cost of leaving it alone and what we'd have to maintain after fixing it. Where evidence is missing, tell me how to get it.
 
+**Read more**  [01 · Both judges ranked my choice last](01-design.md)
+
 <a name="authority"></a>
 
 ## 2. Even my best designer could get talked into a mess
@@ -180,6 +182,8 @@ Codex checked the old path. Same behavior. It withdrew the claim that this patch
 
 I'd also explicitly asked Neon to challenge the expert that time. The comparison taught me which questions to put in the instructions. I'm still watching to see how often Neon asks them unprompted.
 
+**Read more**  [02 · Giving temporary decisions an expiration date](02-decisions.md)
+
 <a name="briefs"></a>
 
 ## 3. Twelve losses in a row nearly earned me a useless prompt
@@ -222,6 +226,8 @@ For the export example, here's how I'd rewrite “Design a solution that removes
 
 The experiment told me what losing evidence would cost. Watching the actual workflow told me which sentences to cut.
 
+**Read more**  [03 · Twelve losses and a rule I nearly added](03-prompts.md)
+
 <a name="reviews"></a>
 
 ## 4. A fresh reviewer needs a lead with a memory
@@ -248,6 +254,8 @@ Three fixes verified. No new evidence on the other two. We were done.
 >
 > Group your report under **Changed**, **Disputed**, and **Recommend leaving alone**. Within each group, follow the order a user encounters things.
 
+**Read more**  [04 · Paying twice for the same decision](04-reviews.md)
+
 <a name="readability"></a>
 
 ## 5. Seven lines saved, one reading comprehension test added
@@ -265,6 +273,8 @@ I tried bringing in a fresh agent just for readability. Most days I'd rather sav
 > **For the final read** Review the entire diff against the revision where the task began. Imagine tomorrow is your first day maintaining this code. Trace the usual workflow from entry to result, then read the new branch. Where did you have to jump to understand it? For each shared function we changed, what would we lose by reverting that change in full?
 
 We removed the wrapper. I compared five core shared functions against the starting revision. All five were unchanged.
+
+**Read more**  [05 · Seven lines saved at the next reader’s expense](05-readability.md)
 
 <a name="tests"></a>
 
@@ -337,6 +347,8 @@ We tested the proposed rules as a set. That leaves open which instructions affec
 > Write the expected behavior from the requirements before reading the implementation. Keep failing tests when the code violates that contract.
 >
 > Distinguish what you exercised directly, what you happened to observe, and what you missed. Keep reproducible tests that fill an important coverage gap.
+
+**Read more**  [06 · Nine seconds without monitoring and a job that might have run twice](06-testing.md)
 
 ## Now a prompt has to earn its place, too
 
