@@ -317,3 +317,67 @@ class JAgentTests(unittest.TestCase):
         config = json.loads(self.cfg.read_text(encoding="utf-8"))
         self.assertEqual(config["scenes"]["ask"]["order"], ["b"])
         self.assertTrue(config["tested"]["b"]["answers"])
+
+    def configure_panel(self):
+        fake = write_exec(self.root / "agy.py",
+                          "import json,sys\nprint(json.dumps({'response':' '.join(sys.argv[1:]),'conversation_id':'discussion'}))")
+        self.write_config({
+            "members": {"other": {"kind": "claude", "cmd": self.fake_claude_cmd},
+                        "antigravity": {"kind": "agy", "cmd": [sys.executable, fake]}},
+            "tested": {}, "scenes": {"panel": {"order": ["other"]}},
+        })
+        self.write_scene("panel", "prefer: antigravity\nexec: false\n")
+        return {"CODEX_HOME": str(self.root), "CODEX_THREAD_ID": "11111111-1111-1111-1111-111111111111"}
+
+    # 场景：Codex 请 Neon 会审并补充一次澄清
+    # 条件：原会话含可见问答、工具输出和内部消息，另一个成员排在首位
+    # 预期：只把当前会话可见问答交给 Neon High 一次，其他场景不带原会话
+    def test_panel_codex_messages_and_resume(self):
+        env = self.configure_panel()
+        folder = self.root / "sessions/2026/12/31"
+        folder.mkdir(parents=True)
+        thread = env["CODEX_THREAD_ID"]
+        source = folder / f"rollout-2026-12-31T12-00-00-{thread}_part.jsonl"
+        rows = [{"type": "session_meta", "payload": {"id": thread, "base_instructions": "PRIVATE"}}]
+        for role, phase, text in [
+            ("user", None, "# AGENTS.md instructions\nPRIVATE"), ("user", None, "用户原话"),
+            ("assistant", "final_answer", "已交付的答复"), ("assistant", "commentary", "PRIVATE"),
+            ("developer", None, "PRIVATE"), ("system", None, "PRIVATE"),
+        ]:
+            rows.append({"type": "response_item", "payload": {
+                "type": "message", "role": role, "phase": phase,
+                "content": [{"type": "input_text" if role == "user" else "output_text", "text": text}],
+            }})
+        rows.append({"type": "response_item", "payload": {"type": "function_call_output", "output": "PRIVATE"}})
+        source.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        args = ("run", "panel", str(self.repo))
+        result = self.run_cast(*args, "现实约束", extra_env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for value in ("--model gemini-4-neon-high", "用户原话", "已交付的答复", "现实约束", "antigravity:discussion"):
+            self.assertIn(value, result.stdout)
+        self.assertNotIn("PRIVATE", result.stdout)
+        self.assertNotIn("--effort", result.stdout)
+        other = self.run_cast("run", "ask", str(self.repo), "咨询", "--to", "antigravity", extra_env=env)
+        self.assertEqual(other.returncode, 0, other.stderr)
+        self.assertNotIn("用户原话", other.stdout)
+        source.unlink()
+        follow = self.run_cast(*args, "澄清", "--resume", "antigravity:discussion", extra_env=env)
+        self.assertEqual(follow.returncode, 0, follow.stderr)
+        self.assertIn("--conversation discussion", follow.stdout)
+        self.assertNotIn("用户原话", follow.stdout)
+
+    # 场景：会审目标不符或本地缺失当前会话
+    # 条件：点名其他接收者、切换模型、找不到原会话或缺少 Antigravity
+    # 预期：停止派发，不把会话带给其他成员
+    def test_panel_refuses_other_recipient_or_missing_source(self):
+        env = self.configure_panel()
+        args = ("run", "panel", str(self.repo), "会审")
+        for flags in (("--to", "other"), ("--resume", "other:s"), ("--model", "other"), ()):
+            result = self.run_cast(*args, *flags, extra_env=env)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertNotIn("已交给", result.stderr)
+            self.assertIn("Neon High" if flags else "Codex", result.stderr)
+        self.configure_pair()
+        result = self.run_cast(*args, extra_env=env)
+        self.assertIn("需要 Antigravity", result.stderr)
+        self.assertNotIn("已交给", result.stderr)

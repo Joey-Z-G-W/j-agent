@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT / "agent-cast"))
 import cast
 from cast import Fail, config_path, fcntl, load, options, state_lock
 import permissions
+import panel
 
 
 def scene_sources():
@@ -53,6 +54,8 @@ def show_one(args):
     if len(args) != 1:
         raise Fail("用法：show [场景] [--me <成员>]", 1)
     config = load()
+    if args[0] == "panel":
+        panel.configure(config)
     me = cast.detect_me(config, me_arg)
     if me and me not in config["members"]:
         raise Fail(f"没有 {me} 这个成员", 1)
@@ -65,7 +68,8 @@ def show_one(args):
     print(f"场景 {scene['id']}「{scene['name']}」：{scene['when']}")
     access = "仅可修改项目目录内的文件，不提交" if scene["write"] else "只看不改"
     print(f"边界：{access}，{'可运行' if scene['exec'] else '不运行'}项目代码和测试。")
-    print(f"任务要素：{'、'.join(scene['task']) or '未指定'}")
+    if scene["task"]:
+        print(f"任务要素：{'、'.join(scene['task'])}")
     if refs:
         print("引用文件（include）：\n  " + "\n  ".join(map(str, refs)))
     print(f"接下来：{scene['after'] or cast.AFTER}")
@@ -145,6 +149,8 @@ def scene_config(config, selected=None, expand=False, last_round=False):
         for name, source in sources.items():
             if selected is None or name == selected:
                 text, _ = scene_text(source, expand)
+                if expand and name == "panel":
+                    text += panel.codex_history()
                 if last_round:
                     # 跨成员开新会话时，最后一轮的提示也要遵守任务剩余次数。
                     text = re.sub(r"^max_rounds:.*$", "max_rounds: 1", text, count=1, flags=re.M)
@@ -238,6 +244,8 @@ def dispatch(command, args):
         cast.CALL.update(codex=permissions.codex, claude=permissions.claude)
     with contextlib.ExitStack() as reservation:
         config = load()
+        if selected == "panel":
+            panel.configure(config, opts)
         with state_lock():
             before = read_state()
             scene = None
@@ -285,7 +293,9 @@ def main():
         if positional:
             show_one(args)
         else:
-            with scene_config(load()):
+            config = load()
+            panel.configure(config)
+            with scene_config(config):
                 cast.show(args)
     elif command == "set":
         with state_lock():
