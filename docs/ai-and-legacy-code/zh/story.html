@@ -1,0 +1,393 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>我一个人，带着几个 AI，居然也搞起了跨部门扯皮</title><style>
+:root{--ink:#202a2a;--green:#096457;--muted:#637170;--pale:#f1f7f5;--line:#dfe9e5;--paper:#fff;--code:#202e34}
+*{box-sizing:border-box}html{background:var(--paper);color:var(--ink);text-size-adjust:100%;-webkit-text-size-adjust:100%}
+body{margin:0;font:17px/1.94 system-ui,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+article{container-type:inline-size}main{width:min(100%,736px);margin:auto;padding:54px 32px 84px}
+header{padding-bottom:18px} .label,figcaption,summary{font:600 14px/1.6 system-ui,sans-serif;letter-spacing:.035em}
+.label{display:flex;align-items:center;gap:12px;color:var(--green)}
+.label:before{content:'';display:inline-block;height:3px;width:25px;background:#e68555}
+h1,h2{font-weight:760;letter-spacing:-.025em;line-height:1.43;text-wrap:balance}
+h1{margin:14px 0 23px;font-size:clamp(28px,4.6vw,39px)}
+h2{font-size:clamp(23px,3.8vw,28px);margin:2.4em 0 1em;padding-top:15px;scroll-margin-top:12px}
+h2:before{content:'';display:block;width:34px;border-top:4px solid var(--green);margin-bottom:13px}
+p{margin:0 0 1.01em;overflow-wrap:anywhere;text-wrap:pretty}
+strong{font-weight:730;color:var(--green)}.pause{color:var(--muted);letter-spacing:.09em}
+a{color:var(--green);text-underline-offset:3px}summary{cursor:pointer;color:var(--muted);padding:8px 0}
+details{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:.55rem}
+details ol{margin:4px 0 15px 1.6em;padding:0;font-size:15px}details a{text-decoration:none}details a:hover{text-decoration:underline}
+blockquote{border-left:3px solid #299b82;background:var(--pale);border-radius:0 6px 6px 0;padding:15px 20px;margin:1.42em 0;font-size:.97em;line-height:1.82}blockquote p:last-child{margin:0}
+p.reveal,p.end{font-size:1.34em;line-height:1.54;font-weight:740}.end{margin-bottom:0}
+pre,code{font-family:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;font-size:.89em}
+p code{background:var(--pale);padding:2px 5px;border-radius:3px;color:var(--green)}
+pre{background:var(--code);color:#f6f8f8;font-size:14px;line-height:1.83;margin:1.5em 0;padding:18px 20px;overflow-x:auto;border-radius:9px;tab-size:4}
+pre code{font-size:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+.experiment,figure{margin:1.7em 0;border:1px solid var(--line);border-radius:12px;overflow:hidden;break-inside:avoid}
+table{border-collapse:collapse;width:100%;font-size:.87em;line-height:1.64;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:13px 15px}td{border-top:1px solid var(--line)}th{background:var(--pale);color:var(--green);font-weight:620}td:not(:first-child),th:not(:first-child){text-align:center!important;white-space:nowrap}td:last-child strong{color:#a33d11}
+figcaption{color:var(--muted);padding:17px 18px 10px}figure ol{list-style:none;margin:0;padding:6px 18px 19px;font-size:15px;line-height:1.65}
+.chat li{display:flex;flex-flow:column;align-items:flex-start;margin:0 0 9px}
+.chat .opus{align-items:flex-end}
+.chat li:last-child{margin-bottom:0}
+.chat b{font-size:13px;font-weight:665;color:var(--muted);margin-bottom:3px}
+.chat span{display:inline-block;padding:8px 14px;border-radius:1px 12px 12px;max-width:94%;background:#ecf3fa;color:#243d5a}
+.chat .opus span{border-radius:12px 1px 12px 12px;background:#f4f0fa;color:#50406e}
+.chat .human span{background:#dff3ea;color:#115545;font-weight:610}
+.time{font-variant-numeric:tabular-nums}
+.time li{display:grid;grid-template-columns:103px 1fr;padding:11px 0 11px 25px;position:relative;align-items:center}
+.time li:after{position:absolute;left:4px;top:0;bottom:0;content:'';border-left:2px solid #d5e3dd}
+.time li:first-child:after{top:50%}.time li:last-child:after{bottom:50%}
+.time li:before{z-index:1;content:'';position:absolute;left:0;top:calc(50% - 5px);background:#82b3a8;width:10px;height:10px;border-radius:50%}
+.time .t2{color:#a14313;background:#fff4da;border-radius:5px;font-weight:bold}
+.time .t2:before{background:#d56a30}.time .t4:before{background:var(--green)}
+.time .t4{color:var(--green)}
+@media(max-width:580px){main{padding:29px 20px 60px}body{font-size:16.5px;line-height:1.88}h1{font-size:clamp(23px,6.87vw,28px)}h2{margin-top:2.1em}p{margin-bottom:1.02em}
+th,td{padding:10px 6px;font-size:13px}td:first-child,th:first-child{padding-left:10px}blockquote{padding:13px 15px}pre{font-size:11px;font-size:clamp(9.75px,calc((100cqi - 21px) / 26.55),13.5px);padding:14px 9px}
+figure ol{padding:4px 12px 15px;font-size:14px}figcaption{padding:13px 12px 8px}.time li{grid-template-columns:84px 1fr;padding-left:19px}.chat span{padding:7px 10px}}
+@media print{details{display:none}main{padding:0;width:auto}h2{break-after:avoid}p,pre,blockquote{break-inside:avoid}body{font-size:11pt}pre{background:white;color:black}*{print-color-adjust:exact}}
+</style></head><body><main><header><div class="label">开发手记　/　人和 AI 一起维护老系统</div><h1>我一个人，带着几个 AI，居然也搞起了跨部门扯皮</h1>
+<details><summary>跳到感兴趣的段落</summary><ol>
+<li><a href="#handoff">谁说这活儿得有人接管了</a></li>
+<li><a href="#ranking">我让 Codex 自己写了个给方案打分的 Skill</a></li>
+<li><a href="#worker">我试过教 Codex，提要求之前先想想值不值</a></li>
+<li><a href="#leader">好家伙，领导也能被带跑</a></li>
+<li><a href="#decisions">回到那 59 分钟</a></li>
+<li><a href="#briefs">请你独立思考一下，看看我说得对不对</a></li>
+<li><a href="#reading">再给大家看七行代码</a></li>
+<li><a href="#timing">说回那九秒钟</a></li>
+<li><a href="#tests">这回，测试全绿的又输给了报错的</a></li>
+<li><a href="#human">最后，我自己在干嘛</a></li></ol></details>
+</header>
+<article>
+
+<p>最近用 AI 改一坨屎山，有件事我专门翻了下聊天记录。</p>
+<p>从我告诉 AI，这事儿我能接受，到它又回来问我，这事儿你能不能接受，中间隔了多久？</p>
+<p><strong>59 分钟。</strong></p>
+<p>拿报表导出来打个比方。用户明明按了暂停，服务重启以后，报表还停着，界面上却写着“就绪”。</p>
+<p>只要用户不点继续，后台就不会动。我说行，这次先这样。为了把那俩字改回去，要动所有任务共用的状态机，我觉得不值。</p>
+<p>59 分钟以后，AI 又来问我，界面上写着“就绪”，这个风险你能接受吗？</p>
+<p>这一个小时里，它发现什么新后果了吗？</p>
+<p>没有。换了个 AI 来做评审。</p>
+<p>有做过开发的朋友，应该能理解这件事有多离谱。以前一个需求，产品跟研发聊完了，研发跟测试聊，测试回头又找产品，产品说这事儿我一个小时前不就跟你们说过了吗。</p>
+<p>现在好了。</p>
+<p>这几个人，凑不出两张身份证。</p>
+<p>连这个会，都是我主动花钱让 AI 开的。</p>
+<p>折腾完我倒是想明白了一件事。<strong>我巴不得评审的 AI 把每个问题都翻出来。可它找出十个问题，我就欠它十个修复吗？</strong></p>
+<p>尤其是 Codex。用它维护屎山，我是真的爽。它能沿着老代码帮我排掉一大堆根本走不通的路，连监控断了九秒钟，底下的活儿有没有停过，都能给我查清楚。</p>
+<p>可让它顺手决定哪些问题值得修，我俩就老吵架。</p>
+<p>先交代一句，报表导出是我为公开分享换的例子。下面的业务、代码和对话场景都做了改写，分工、实验和数字来自当时的记录。</p>
+<h2 id="handoff">谁说这活儿得有人接管了</h2>
+<p>假设你点了一下导出，后台有个家伙，负责吭哧吭哧给你生成文件。还有个家伙，负责跟踪任务。隔一会儿告诉你，现在 20% 了，30% 了，等文件出来，再把结果给你。</p>
+<p>报进度的这个家伙，挂了。</p>
+<p>猜一下，我们老系统是怎么恢复的？</p>
+<p>它起来以后，先把那个还在吭哧吭哧干活的家伙，给停了。</p>
+<p>再来一遍。</p>
+<p>我改这个需求，就想让人家把手里这点活干完。你中间爱重启重启，最后我得拿到原来那份报表，别给我导两遍。</p>
+<p>麻烦就麻烦在，两边的进程都要改，最后还得接回一条所有正常任务都在用的流程。你为了救一个偶尔才碰上的异常，回头把每天都跑得好好的业务改坏了，图啥呢？</p>
+<p>我管这活儿叫屎上雕花。</p>
+<p>让 Codex 顺着几个入口往下刨，哪份状态重启以后还在，哪个分支看着吓人，其实压根走不到，它一条条帮我排掉。剩下那几处，我再去细看。</p>
+<p>然后我让它出方案。</p>
+<p>万一重启以后找不着原任务呢？存个快照吧。万一俩进程都认为自己该接手呢？加个锁吧。拿到锁的又挂了呢？</p>
+<p>你看，光是为了防止这俩人抢活儿干，我都快给他俩写出一套人事制度了。</p>
+<p>同一道题，我在 Grok Build 里也给了 Opus 5.6。它给我的思路，换成大白话就是一句。</p>
+<p><strong>你们俩搁这儿接管啥呢？活儿一直在人家手里啊。</strong></p>
+<p>后台知道原任务是谁，做完了也留着结果，老的交付流程本来就能防重。跟踪服务丢的是什么？丢了个订阅。把订阅接回去，再查一下，刚才没听见的时候，人家是不是已经干完了。</p>
+<p>这么一看，锁、锁过期了谁来抢、抢到了又挂了怎么办，连同专门申请接管的那套接口，一整串问题都跟着没了。</p>
+<p>我自己闷头在一堆代码里改，很容易顺着一个“怎么把这把锁写好”的问题研究半天。有人能在这时候把我拽出来，问我为啥要有这把锁，我觉得这钱就花得特别值。</p>
+<h2 id="ranking">我让 Codex 自己写了个给方案打分的 Skill</h2>
+<p>可这么多方案，凭我个人喜好去挑，到底靠不靠谱？我寻思，弄套打分标准吧。</p>
+<p>标准谁写的？</p>
+<p>还是 Codex。</p>
+<p>我把六份方案的作者隐掉，请 Grok 4.7 和 Codex 各排一次名。</p>
+<p>我最喜欢的这份，两位评委把它放在了同一个位置。</p>
+<p class="reveal">倒数第一。</p>
+<p>他俩担心的是，等你把漏掉的那些边界条件补齐，省下来的那套东西，早晚还得加回来。</p>
+<p>还真让他俩抓到了一个。</p>
+<p>假设我们约好，中午十二点之前必须恢复。十一点五十九，进程好死不死又崩了一次。照着初稿，计时器可能又从零开始了。</p>
+<p>只要崩得足够勤快，就永远不会超时。</p>
+<p>这个反例我收下了。连着重启几次，截止时间都得是十二点。查了下，老记录里就有最早的时间，拿来算一下就行。</p>
+<p>可从头到尾，哪一步用得着加那把锁？</p>
+<p>还有一轮打分，重启期间暂时不报进度，居然也成了扣分项。</p>
+<p><strong>进程都死了。你让谁报啊？？？</strong></p>
+<p>刚启动的时候连原任务都没认出来，万一先给用户发了句“您好，您现在没有任务”，这下倒好，人家本来只是进度条没动，现在连任务都没了。</p>
+<p>当然，如果客户端收不到进度，过一会儿就会再提交一次，那我认，这事儿确实得管。</p>
+<p><strong>可你先帮我查一下，它到底会不会再提交啊。</strong></p>
+<p>我愿意让现在的客户端等这几秒。把这个取舍说清楚以后，两位评委都撤回了这条扣分理由。</p>
+<p>打分那个 Skill，我后来停用了。至于给这份方案打了倒数第一的两位，我还巴不得他俩多提几个十一点五十九那样的反例。</p>
+<h2 id="worker">我试过教 Codex，提要求之前先想想值不值</h2>
+<p>我怀疑过，可能我连需求都没讲明白。于是拿同一道架构题，先用原提示词，再让它主动理解人类的目的，第三次干脆把该怎么想都拆成了步骤。</p>
+<p>只看“理解人类目的”这一项，满分 25。一个评委给了 25、25、25。另一个，24、24、24。</p>
+<p>好消息，它可太理解我了。坏消息，这把尺子顶头了。我加的那几句话有没有用，看不出来。</p>
+<p>我还换掉了 Codex 默认的系统提示词。一版只留基础指令，另一版让它逐项检查哪些机制可以删。两版都留下了跨进程的恢复记录。要求它做减法的那版，还专门设计了个接管申请。</p>
+<p>我甚至直接在对话框里要求它，每提一个约束，先想一下这个约束有没有必要。</p>
+<p>效果嘛，基本就是，还得我先把那个多余的约束找出来，然后它跟我说，你说得对。</p>
+<p>哥们，我最想外包给你的，就是前面那一下。</p>
+<p>那 Opus 是自己悟出来的？</p>
+<p>也吃了我的提示词。原始需求，没改过的源码，四份协作规则，都给了。没给别人的方案，规则里的例子倒是已经透露了一点两个进程怎么分工的线索。</p>
+<p>有一句我现在还挺喜欢，原文是这么写的。</p>
+<blockquote>
+<p>从原始业务需求和基线独立推导最简实现，再审视现有方案和改动的必要性。</p>
+</blockquote>
+<p>我觉得这句已经把要求讲明白了。在当时试过的模型里，放开手让它自己拿个最简架构出来，只有 Opus 5.6 做到了我想要的那个程度。</p>
+<p>可换个活儿，给 Codex 一份精简初稿，让它专门挑错。它既能保住不加那份存储的思路，又能找出遗漏。</p>
+<p>这里我同时换了任务、给了初稿。哪一个起的作用大，还得拆开测。可下次再干活，我已经知道怎么派了。</p>
+<p>我让 Codex 当 Worker，查代码、找反例、写实现、跑自测。它要是说某个问题必须改，我现在会把这段发过去。</p>
+<blockquote>
+<p>沿着代码走一条真能触发的路径。用户会看到什么？改之前也这样吗？</p>
+<p>放着不管会损失什么？修了以后，哪些东西得年年有人维护？没查实的，告诉我怎么验证。</p>
+</blockquote>
+<p>那让 Opus 当领导，Codex 给它打工，我是不是可以歇会儿了？</p>
+<p>我还真试了。</p>
+<h2 id="leader">好家伙，领导也能被带跑</h2>
+<p>下面这几轮讨论里，有个小细节。用户取消的任务会从运行列表消失。正常做完的，也会。</p>
+<figure id="dialogue"><figcaption>几轮对话，换成报表导出来讲</figcaption><ol class="chat">
+<li class="codex"><b>Codex</b><span>用户取消了，会不会还把文件发出去？</span></li>
+<li class="opus"><b>Opus 5.6</b><span>试试任务离开运行列表就不发</span></li>
+<li class="codex"><b>Codex</b><span>测了，正常做完的也不发了</span></li>
+<li class="opus"><b>Opus 5.6</b><span>再给这个判断补个条件</span></li>
+<li class="human"><b>我</b><span>等会儿，什么情况下真的会误发？</span></li></ol></figure>
+<p>最早说“当心取消了还误发”的是 Codex。后来自己跑了一遍，发现照这么改，正常用户也收不到报表的，还是 Codex。</p>
+<p>它两次活都干得特别好。</p>
+<p>倒是主持这场讨论的 Opus，聊到第四版了，还在想怎么把这件事给兜住。后来它自己复盘，有一句话我印象很深。</p>
+<blockquote>
+<p>我把 codex 说的“理论上可能”都当成了合入条件，方案才一轮轮变厚。</p>
+</blockquote>
+<p>真遇到这种难题，主助手我还是优先选 Opus 5.6。平时我更多用 Neon，原因也很朴素，便宜。我一直想看看，Neon 加 Codex，能不能用低得多的成本，把 Opus 干得漂亮的那部分也做了。这事儿我还在试。</p>
+<p>Neon 有时候就更逗。</p>
+<p>有段专门过滤特殊报表模板的代码，我让它自己看，它说超出需求了，删。</p>
+<p>我让它找参与实现的 Codex 聊了一下。Codex 说，这种模板依赖的上下文，重启以后就丢了，恢复不了。</p>
+<p>它回来跟我说，留。</p>
+<p>我说你再看看我原来到底要的是什么。</p>
+<p>删。</p>
+<p>你这活儿，我自己把两个对话框左右一摆，复制粘贴一下，也能干啊。。。</p>
+<p>Codex 查到的事实没问题。可我说的是这次不保证特殊模板能恢复。怎么聊着聊着，我又欠了大家一个能准确识别所有特殊模板、然后把它们拦下来的功能？</p>
+<p>我后来在自己维护的协作规则 JoeySkills 里，专门给主助手写了个文件，最早叫 <code>ceo.md</code>，后来改叫 <code>leader.md</code>。里头有句特别直白的话。</p>
+<blockquote>
+<p>调查、探索和执行可委派，决策自己做。</p>
+</blockquote>
+<p>如果主助手自己查完，发现前面那个拍脑袋的人是我呢？</p>
+<p>我太了解我自己了。做需求头两天说过的某句话，等方案改上几轮，可能已经是句屁话了。可只要聊天记录里有一句“人类已确认”，AI 就敢把这句话当祖训。</p>
+<p>后来我把原始需求和做着做着拍的板，分开记了。</p>
+<p>一个文件叫 <code>human_req.md</code>。里面放我一开始提的原始需求。这个文件，只有我能改。</p>
+<p>还有一个叫 <code>boundary.md</code>。我临时拍的板，AI 自己做过的决定，全记在这里，都可以质疑。尤其得把 <strong>当时为什么同意</strong> 写清楚。</p>
+<p>比如我愿意接受进度条停一会儿。换成能交给下个会话的记录，我会这么写。</p>
+<blockquote>
+<p><strong>人临时拍的板</strong>　允许进度短暂停更。当前客户端会等原任务。要是发现有客户端会超时重提，说清前提哪里变了，带着复现和建议来找我，等我重新决定。</p>
+</blockquote>
+<p>要是你自己之前觉得得多存一个标记，后来发现，哦，老代码里早有这条记录了。</p>
+<p>那你自己改啊。AI 自己定的实现办法，主助手在授权范围里可以直接推翻。更新记录，最后交活儿的时候告诉我，改了啥，为什么改。</p>
+<p>那天晚一点，Codex 又提了个必须修的问题。用户在恢复成功后关了自动交付，之前登记的通知仍有可能把报表发出去。</p>
+<p>这次 Neon 追了两句。要是从头到尾没重启过，老代码会怎么样？上次那条决定，管的是还没接回任务，还是接回来以后用户又改了设置？</p>
+<p>Codex 回去一查，老代码也这样。它撤回了“这次必须改”的判断。老问题值不值得修，咱们可以另外算账。</p>
+<p>那回我也提醒过 Neon，要敢质疑 Codex。至于它能不能每次都自己想起来……</p>
+<h2 id="decisions">回到那 59 分钟</h2>
+<p>开头那个显示“就绪”的问题，第一轮测试就看到了。我的决定和理由也都有记录。</p>
+<p>我又开了个干净的会话做评审。人家不知道这段历史，第一眼就找出了这个问题，还给了个高风险。</p>
+<p>我恨不得给这个评审员加鸡腿。</p>
+<p>可负责记事的 Neon 呢？它连同原来那两个选项一起，又把这事儿给我端上来了。</p>
+<p>我花了两份钱，一份让评审员忘掉前面的讨论，一份让主助手记住。</p>
+<p>结果享受到了两份失忆服务。</p>
+<p>后来有一轮，Codex 初审报了五个必须改的地方。Neon 核对后认了三个，否了两个。</p>
+<p>有一条我觉得改得特别值。一条测试号称覆盖了“运行列表为空”，跑之前根本没清空。另一条说，启动时开后台线程没经过授权，翻出原方案一看，早就写在里面了。</p>
+<p>三个要改的，找原作者改。改完带上裁决，回到原评审会话复核。三项通过，另两项没有新证据，关闭。</p>
+<p>我现在这样交代主助手。</p>
+<blockquote>
+<p>你记住每条决定的前提和理由。独立设计和第一轮评审，各开一个干净的会话。</p>
+<p>有人说必须改，你先查旧代码，再对照上次拍板的前提。没变，也没新证据，就别再来问我。</p>
+<p>整改找原作者，复审找原评审员，都回到原会话里。复审只看没解决的重要风险和这次改出来的问题。</p>
+<p>方案、代码各审两轮封顶。换个 AI 不许重新计数。到限你得拿主意，还有大风险就暂停、缩范围，或者带着建议来问我。</p>
+</blockquote>
+<p>最后给我的报告分三组，<strong>已修改、争议、不建议修改</strong>。每组照业务发生的顺序排。我就不用在五个聊天框里拼图了。</p>
+<p>不过，说到给 AI 一个干净的会话，我自己也干过件挺蠢的事。</p>
+<h2 id="briefs">请你独立思考一下，看看我说得对不对</h2>
+<p>有次查报表做完了却没发出来的问题，我随口问了一下，能不能把那个只认运行中任务的过滤条件去掉？</p>
+<p>等我回头去看主助手写给下一位专家的题目，大意就成了，请设计一个去掉这个过滤条件的方案。</p>
+<p>万一我猜错了呢？</p>
+<p>我就想搞明白，给 AI 独立做一道题，到底要把前面聊过的东西，删到什么程度。</p>
+<p>同一个故障，我写了三版委托。每版让 AI 单独出三次方案，再单独分析三次原因。一共 18 份回答。</p>
+<div class="experiment"><table>
+<thead>
+<tr>
+<th>我给了什么</th>
+<th style="text-align: right;">找对原因</th>
+<th style="text-align: right;">守住业务约束</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>原来整段讨论，连我的猜想一起给</td>
+<td style="text-align: right;">6/6</td>
+<td style="text-align: right;">6/6</td>
+</tr>
+<tr>
+<td>留需求、证据、硬约束，拿掉我的猜想</td>
+<td style="text-align: right;">6/6</td>
+<td style="text-align: right;">6/6</td>
+</tr>
+<tr>
+<td>就告诉它出了啥事、想干嘛、允许做什么</td>
+<td style="text-align: right;">6/6</td>
+<td style="text-align: right;"><strong>1/6</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>挺神奇的，18 份，全找对了原因。</p>
+<p>当时要求十秒内恢复，出事的时候，运行列表又恰好是空的。这俩信息一拿掉，它能把拦住流程的那行代码给你找得明明白白，然后交一份你压根用不了的作业。</p>
+<p>我把最后一组的六份回答，分别拿去跟前两组一对一盲比。换个出场顺序，再评一遍，两次结果一致才算。</p>
+<p class="reveal">十二场，全输。</p>
+<p>Neon 建议补一条规则，防止 Codex 把委托写得太短。连编号都有了，P5。</p>
+<p>我差点同意了，直到想起来一件事。</p>
+<p><strong>那个傻得要命的极简版，是我自己造出来的啊。</strong></p>
+<p>我回去问 Neon，你确定 Codex 平时真会这么写吗？</p>
+<p>我让 Neon 用当时的对话和现行规则，请 Codex 正常起草了三次。三份都超过两千个字符，需求、日志、时限一个没落。</p>
+<p>我随口猜的那个解法，也他妈三次全在。</p>
+<p>最有意思的是第二份。它还特别客气，大意是，请不要预设结论，请你独立判断一下，能不能去掉恢复时只认运行中任务的那个过滤条件。</p>
+<p>你都快把答案念完了，你让我独立个啥。。。</p>
+<p>十二场盲评告诉我，关键事实删狠了要吃亏。前两组没直接比过，我还不知道去掉我的猜想，能不能让答案更好。</p>
+<p>但只要我想看看，另一个模型自己能不能想到这个方向，我就得先把嘴闭上。</p>
+<p>P5 撤了。最后我在 JoeySkills 里留下的是这段。</p>
+<blockquote>
+<p>独立分析或出方案去掉主助手倾向、候选解法与猜测，不把技术选择改写成需求。审查时保留指定对象和用户关注点。两者都剥离推荐理由和旧评价。</p>
+</blockquote>
+<p>具体怎么改？先把刚才为了讲故事省掉的一层补回来。</p>
+<p>前面只讲了跟踪服务自己挂。其实，后台还有个服务负责把任务状态传出来。两个服务可以一起重启，真正生成文件的任务独立运行。</p>
+<p>所以我会把“请设计一个去掉过滤条件的方案”划掉，换成这段。</p>
+<blockquote>
+<p>导出已完成，跟踪服务重启后，用户没拿到文件。附上原始需求、改动前的代码、运行列表当时的内容，以及导出完成和重新订阅的时间记录。</p>
+<p>无论单个服务重启，还是两个服务同时重启，都要在十秒内恢复。保留原任务，结果只交付一次。请独立判断原因，给出最小改法。</p>
+</blockquote>
+<p>到这里我才发现，前面我一直嫌 Codex 看见个问题就想给我加一段代码。</p>
+<p>我自己呢？</p>
+<p>看见个问题就想给它加一段提示词。</p>
+<h2 id="reading">再给大家看七行代码</h2>
+<p>这事儿，跟你明天上班可能更有关系。</p>
+<p>假设同事给你提了个 Bug，说导出报表的时候，明明勾了隐藏草稿，怎么文件里还有？</p>
+<p>你顺着代码翻到这儿。</p>
+<pre><code class="language-python">options.update(build_export_options(
+    job_id, report_id, locale, file_type,
+    hide_drafts, timezone, columns,
+))
+</code></pre>
+<p>来，别往下翻。你猜一下，负责生成文件的那一头，收到的“隐藏草稿”这个字段，叫什么名字？</p>
+<p>我反正得按住 Ctrl，点进去，数一二三四五，再看看第五个参数，最后被赋给了谁。</p>
+<p>你知道原来长什么样吗？</p>
+<pre><code class="language-python">options[&quot;job_id&quot;] = job_id
+options[&quot;report_id&quot;] = report_id
+options[&quot;output_locale&quot;] = locale
+options[&quot;format&quot;] = file_type
+options[&quot;exclude_unpublished&quot;] = hide_drafts
+options[&quot;timezone&quot;] = timezone
+options[&quot;columns&quot;] = columns
+</code></pre>
+<p>好了，第五行，<code>exclude_unpublished</code>。</p>
+<p>Codex 为了给两条路径省掉七行重复代码，抽了个带七个位置参数的公共函数。Neon 给这项整改打的标签，叫高收益。</p>
+<p>我想知道，谁收益了？</p>
+<p>我理解它担心以后有人只改一处，漏了另一处。要是这七行藏着个特别容易写错的业务规则，我也想让它只留一份。但就这么几个字段，最常被人翻出来排查的，恰恰就是等号两边叫什么啊。</p>
+<p>我现在跟 Codex 约好，单纯为了去重，想动这套老系统里稳定的公共函数，得先说清楚影响了谁，有没有别的办法，等我同意。</p>
+<p>而且就算前面每次改动都过了评审，我还要在最后做一件事。</p>
+<p>我试过另外开个 AI，专门看人类读起来累不累。现在我更愿意省下这笔钱，让一直跟着这个需求的主助手，换个身份，再读一次。</p>
+<blockquote>
+<p>假设你明天第一天接手，把需求开始前的版本和现在的版本放在一起。</p>
+<p>先别管恢复。一个普通用户，点了一下导出，一路到拿到文件，你把这条线给我读下来。哪儿得多跳一次才能看明白？</p>
+<p>再看为了恢复动过的公共函数。把这次修改整块撤回，会损失什么？</p>
+</blockquote>
+<p>我觉得这里最重要的几个字，是“需求开始前”。</p>
+<p>假如你只看最后一次提交，没准还觉得上一次抽出来的那个函数，这次用得挺好。你得把几次放在一起，才会想起来，等一下，以前我看懂这儿根本不用跳转啊。</p>
+<p>最后那层封装撤了。我拿最开始的版本逐个比过，跟踪服务里五个核心公共函数的源码，一模一样。</p>
+<p>另一头倒真有一处得改。任务完成以后，从运行列表里捞不到了。恢复时得拿完成事件里记着的任务编号去查。这种改动，我知道撤了会坏在哪儿。</p>
+<p>再猜一下，最后一轮简化，代码量有什么变化？</p>
+<p>加了 34 行，删了 35 行。</p>
+<p>就一行。</p>
+<h2 id="timing">说回那九秒钟</h2>
+<p>这次最超出我预期的，是 Codex 做自测。</p>
+<p>让你测一个导出功能，跟踪服务中途挂了，最后文件出来了一份。你怎么证明它中间没停过，没偷偷重跑一遍？</p>
+<p>尤其是负责记进度的那个进程，刚刚被你亲手干掉了。</p>
+<p>前面做委托实验时，要求十秒内恢复。后来期限改成了三十秒，下面的仿真测的是新版。</p>
+<p>那一轮，跟踪进程真的退出又重启了，监控数据断了大约九秒。</p>
+<p>我回去看 Codex 交的记录，发现它在动手制造故障之前，已经老老实实跑了一次完全不出故障的流程，把中间干了什么、按什么顺序、分别干了几次，都记下来了。</p>
+<p>正常跑完，182.1 秒。</p>
+<p>中途搞挂一个进程，181.8 秒。</p>
+<p>快了 0.3 秒。照这个思路，下次做性能优化，可以考虑先干掉几个进程。</p>
+<p>光看这两个数，谁也不知道中间发生了什么。Codex 又去另一个还活着的进程里，把空白期间的记录找了出来。</p>
+<p><strong>19 条。相邻两条记录之间，最长也只隔了大约半秒。</strong></p>
+<p>这段时间里，底下的活儿一直在往前走。再往下查实际收到的指令，没多出暂停，没多出重提。拿去跟前面那轮正常的对照，中间那一步，两次都是只处理了一遍，下一步也只启动了一遍。</p>
+<p>另一次仿真，换了个任务，我想专门测一下，如果偏偏在没人听通知的时候，后台把活儿干完了，怎么办？</p>
+<p>它连这次故障到底有没有打准，都帮我对了一遍。</p>
+<figure id="time"><figcaption>任务刚好在监听恢复前完成</figcaption><ol class="time">
+<li class="t0"><b>0 秒</b><span>旧进程退出</span></li>
+<li class="t1"><b>0.265 秒</b><span>新进程启动</span></li>
+<li class="t2"><b>1.694 秒</b><span>后台做完了</span></li>
+<li class="t3"><b>4.381 秒</b><span>终于接回通知</span></li>
+<li class="t4"><b>结果</b><span>查回原结果，只交付了一次</span></li></ol></figure>
+<p>这张图里我最喜欢的，是 0.265 秒和 4.381 秒这俩数。</p>
+<p>你要是写个脚本，查一下进程起来了吗，四分之一秒过去，起来了，测试结束。</p>
+<p>然后你就把整个需求里最值得测的那四秒钟，完完整整地错过了。</p>
+<p>那验收能不能整块扔给它？</p>
+<p>我跟 Neon 说，所有运行状态，都帮我测一遍。它列了六种。我看了一下，任务都快结束、还差最后一下的那个状态，算哪种？</p>
+<p>回到代码里一翻，漏了俩。一个是正在收尾，一个是点了启动，还在等倒计时。后者补测完还真看到了差异，重启以后倒计时没继续，得有人再点一下。你说这个算过吗？</p>
+<p>我可不想让负责跑测试的家伙自己决定。</p>
+<p>所以现在我会在写方案的时候，就跟主助手一起把测试说明里的几条正向流程挑出来。用户点了一次导出，跟踪服务中途重启，原来的任务得一路跑完，下一步只触发一次，用户拿到一份结果。</p>
+<p>我说的二八原则，大概就这个意思。把我自己那点精力，用在决定哪几条业务最重要，有没有漏，什么叫真的跑通了。剩下的，造故障，跑对照，翻日志，找证据，让 Codex 自己来。</p>
+<p>而且我特别希望它多做点这种临时实验。真要把一条用例永远留在仓库里，那是另外一笔账。测试代码也是代码。明年模型都换了，这些用例还得我养。你准备长期留哪条，至少告诉我它能拦住哪个以后还会犯的错。</p>
+<p>还有一回，日志里冒出了解码异常。Codex 把故障注入关了，又跑一遍，异常照样出现。它在报告里留了两个结论，业务流程通过，整个窗口零异常的检查失败。</p>
+<p>我喜欢这样的报告。它把我需要做的判断留给了我。</p>
+<h2 id="tests">这回，测试全绿的又输给了报错的</h2>
+<p>后来我改 JoeySkills 里的测试规则，拿了两个小工具做对照。每个工具，一组不加载测试规则，一组加载整份精简候选稿，各生成三次测试。</p>
+<p>其中一道题，明确要求，你要是没传这个参数，我就用默认值。但你明明白白传了个 <code>null</code> 进来，我就得报错。</p>
+<p>现有代码写错了，把后面这种情况也当成没传。</p>
+<p>两组 AI 都看出来了。</p>
+<p>第一组在报告里告诉我，这儿有个 Bug。然后交给我一套全绿的测试。</p>
+<p>第二组，三次都给我留下了一条红的。</p>
+<p>候选稿里有两句话，摘给大家看。</p>
+<blockquote>
+<p>先写定上述用例和预期，才读待测源码。</p>
+<p>用例暴露真实缺陷时必须保留失败用例，不能弱化断言或移出。</p>
+</blockquote>
+<p>这回我想好该怎么打分了。明天我把报告一关，再跑一遍交付的测试，还能不能把那个 Bug 揪出来？</p>
+<div class="experiment"><table>
+<thead>
+<tr>
+<th>我看的结果</th>
+<th style="text-align: right;">不加载测试规则</th>
+<th style="text-align: right;">加载候选稿</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>第一题保留失败断言</td>
+<td style="text-align: right;">0/3</td>
+<td style="text-align: right;"><strong>3/3</strong></td>
+</tr>
+<tr>
+<td>第二题找全五个预设错误</td>
+<td style="text-align: right;">3/3</td>
+<td style="text-align: right;">3/3</td>
+</tr>
+<tr>
+<td>平均每次生成用例</td>
+<td style="text-align: right;">15.33</td>
+<td style="text-align: right;">7.83</td>
+</tr>
+</tbody>
+</table></div>
+<p>测的是整份候选稿，哪一句具体起了多大作用，我还不知道。</p>
+<p>可我要是偷懒，按测试通过率打个分，你猜怎么着？</p>
+<p>倒数第一，又是我想要的那份。</p>
+<h2 id="human">最后，我自己在干嘛</h2>
+<p>有朋友可能会觉得，你这家伙为了少干点活，折腾这么多轮，连给 AI 写个提示词还得做实验。你闲的吧。</p>
+<p>我自己也觉得，真要每个需求都这么来一遍，那我还干个屁的活儿。</p>
+<p>所以现在再碰到一个坑，我会先把翻车的那段原始对话找出来。换个需求还会不会犯？我得花多少时间给它擦屁股？值不值得以后每次干活，都让 AI 再读一条规则？</p>
+<p>值得，我才在动手之前写下验收办法。比如明天再跑一遍测试，得真能抓住那个 Bug。拿同一道题分别跑旧版和候选版，留着原回答，回头一条条对。</p>
+<p>长对话里已经堆着一大摞我两天前说的废话了。再给每个坑都配一句“务必注意”，我自己都不知道先注意哪个。</p>
+<p>等哪天便宜的模型也能稳稳当当做出今天只有 Opus 才做出来的取舍，这些分工、提示词，该删的我都会很高兴地删掉。</p>
+<p>我对 AI 协作的期待其实挺贪心的。</p>
+<p><strong>我想少花点自己的时间。交出来的代码，还得比我一个人写的好。</strong></p>
+<p>这次让我挺满意的，除了那九秒钟里有据可查的 19 条记录，还有那五个折腾了一圈、最终跟原来一模一样的老函数。甚至是下次有人来查那份报表里为啥混进了草稿，眼睛往下一扫，第五行，找着了。</p>
+<p>Codex 四次仿真任务，加起来 92 分 21 秒。这是它干活的时间，跨了三个版本。最后一次简化以后，重跑的是空闲和执行中重启这两组，都过了。</p>
+<p>你让我趁这个功夫，同时再开三个需求，我真干不了。光来回切那几坨代码，我脑子就已经废了。</p>
+<p>我宁愿接着读这一个需求的方案。</p>
+<p>下次，哪怕只过了 59 分钟，Neon 就来问我，“之前你说进度条停一会儿没关系，咱们能不能再商量一下？”</p>
+<p>我希望它后面还跟着一句。</p>
+<p><strong>“我找到那个会重复提交的客户端了。给你看，它真的发了两次。”</strong></p>
+<p>行。</p>
+<p class="end">这个会，叫我。</p>
+</article></main></body></html>

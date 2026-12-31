@@ -47,7 +47,7 @@ Here's what sold me on the proposal that came last.
 
 The background system already stores job status and results by ID. The completion handler already guards against duplicates. The tracker can resubscribe and check for results it missed.
 
-That's the part of the design I kept. Each component restores what it lost. Leave the half that's still working alone.
+That's the part of the design I kept. Each component restores what it lost. We changed code on both sides while letting the original job run to completion without interruption or a handoff.
 
 ### The reviewers gave me a test worth keeping
 
@@ -80,7 +80,7 @@ I had two suspects. Maybe I'd buried the business goal. Maybe I'd given Codex th
 | Question | What I tried | What I saw |
 | --- | --- | --- |
 | Could a user prompt make my intent clearer? | My original prompt, a version with a principle about inferring intent, then a checklist | For “understands the user's goal,” one judge gave all three 25/25. The other gave all three 24/25 |
-| Could a system prompt get rid of a whole mechanism? | Replaced the default with basic instructions, then added a requirement to justify keeping each mechanism | Both designs still shared a recovery record between processes and requested a handoff |
+| Could a system prompt get rid of a whole mechanism? | Replaced the default with basic instructions, then added a requirement to justify keeping each mechanism | Both designs kept a shared recovery record. The version with the extra check also proposed a dedicated handoff request |
 | Could Codex defend a simple design under scrutiny? | Handed it a lean draft and asked it to find holes | It found gaps and kept the design free of new recovery storage |
 
 The scores were already so high that they told me little about the three user prompts. Even the “bare” system prompt in the second comparison still had basic instructions.
@@ -232,7 +232,9 @@ The experiment told me what losing evidence would cost. Watching the actual work
 
 ## 4. A fresh reviewer needs a lead with a memory
 
-I'd agreed to live with a known limitation. Less than an hour later, a fresh reviewer flagged it as high risk. Neon solemnly asked me to make the same decision again.
+A user paused an export. After a restart the worker stayed paused, but the UI read “Ready.” Nothing would run until the user clicked Resume. Changing the label meant touching a state machine shared by all jobs. I accepted the discrepancy.
+
+Fifty-nine minutes later, a fresh reviewer flagged it as high risk. With no new evidence, Neon solemnly asked me to make the same decision again.
 
 There I was, a team of one, recreating interdepartmental bullshit and paying by the token.
 
@@ -262,7 +264,7 @@ Three fixes verified. No new evidence on the other two. We were done.
 
 Codex once saved seven lines of duplication by extracting a function with seven positional arguments. Neon rated it a high-value change.
 
-I wanted to know where a field ended up. I used to be able to see it at a glance. Now I had to jump to another function and count on my fingers.
+I wanted to know what the receiving end called “Hide drafts.” I used to see `options["exclude_unpublished"] = hide_drafts` right there. Now I had to jump to another function and count to the fifth argument.
 
 Every commit made sense in isolation. The full diff showed that a rarely used branch had dragged some of our busiest shared functions into the change.
 
@@ -292,7 +294,7 @@ On the real task, the lead initially listed six operating states. I asked about 
 
 During one simulation, monitoring went dark for about nine seconds. The job eventually finished. Had it stopped or repeated a step in the meantime?
 
-Codex had already run a fault-free baseline. It pulled a continuous record from a process that had stayed alive and compared the order and count of the actions. The original job finished in both runs. The fault hadn't caused a repeat.
+Codex had already run a fault-free baseline. A surviving process had logged 19 observations during the gap, at most about half a second apart. Codex also compared the sequence and count of the actions with the baseline. The original job finished in both runs. The fault hadn't caused a repeat.
 
 In a separate run, it verified that the event actually fell inside the window we meant to test. Here's what that looks like for an export.
 

@@ -2,6 +2,8 @@
 
 **[中文总览](zh/README.md)　·　[English overview](en/README.md)**
 
+**中文故事版**　[我一个人，带着几个 AI，居然也搞起了跨部门扯皮](zh/story.md)
+
 我让 Opus 做减法，让 Codex 找反例，让 Neon 核对证据。至于什么值得改，我得自己拿主意。
 
 I asked Opus what we could cut, Codex what could break, and Neon what the evidence supported. I still had to decide what was worth fixing.
